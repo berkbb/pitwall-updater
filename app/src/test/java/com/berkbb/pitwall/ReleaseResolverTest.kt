@@ -117,6 +117,12 @@ class ReleaseResolverTest {
     }
 
     @Test
+    fun testReleaseListAsksForTheLargestPageGitHubServes() {
+        // With 20 per page, enough newer -dev / -shield releases pushed the newest stable one out of the reply
+        assertTrue(UPSTREAM_RELEASES_URL.endsWith("/repos/$UPSTREAM_REPO/releases?per_page=100"))
+    }
+
+    @Test
     fun testParseSha256Digest() {
         assertEquals(sha, ReleaseResolver.parseSha256("sha256:${sha.uppercase()}"))
         assertNull(ReleaseResolver.parseSha256(null))

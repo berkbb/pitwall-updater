@@ -5,7 +5,9 @@ import java.util.Locale
 
 const val F1TV_PACKAGE_NAME = "com.formulaone.production"
 const val UPSTREAM_REPO = "Alexvbp/f1tv-4k-patch"
-const val UPSTREAM_RELEASES_URL = "https://api.github.com/repos/$UPSTREAM_REPO/releases?per_page=20"
+// 100 is the largest page GitHub serves: upstream also publishes -dev / -shield variants, and with a
+// short page enough of them pushed the newest stable release out of the reply.
+const val UPSTREAM_RELEASES_URL = "https://api.github.com/repos/$UPSTREAM_REPO/releases?per_page=100"
 
 /**
  * One GitHub release asset. [apiUrl] is the same asset on api.github.com (the asset's `url` field),

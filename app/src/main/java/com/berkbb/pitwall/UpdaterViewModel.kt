@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -46,6 +47,9 @@ data class UpdaterUiState(
     val autoCheckInterval: UpdateCheckInterval = UpdateCheckInterval.DAILY
 )
 
+/** How long "Update Now" stays disabled while waiting for the TV's installation prompt. */
+const val SELF_CONFIRM_TIMEOUT_MS = 2 * 60_000L
+
 class UpdaterViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(UpdaterUiState())
@@ -54,6 +58,7 @@ class UpdaterViewModel(application: Application) : AndroidViewModel(application)
     private var latestRelease: ReleaseInfo? = null
     private var installJob: Job? = null
     private var selfInstallJob: Job? = null
+    private var selfConfirmTimeoutJob: Job? = null
     @Volatile private var activeConnection: HttpURLConnection? = null
 
     private val app: Application get() = getApplication()
@@ -146,11 +151,31 @@ class UpdaterViewModel(application: Application) : AndroidViewModel(application)
             app.getSharedPreferences(SelfUpdateRestartReceiver.PREFS, android.content.Context.MODE_PRIVATE)
                 .edit().putBoolean(SelfUpdateRestartReceiver.KEY_PENDING, true).apply()
             val result = withContext(Dispatchers.IO) { PackageInstallerHelper.installSelfApk(app, target) }
+            if (result != InstallStartResult.STARTED) {
+                // Nothing was installed: a later adb or store update must not reopen the app
+                app.getSharedPreferences(SelfUpdateRestartReceiver.PREFS, android.content.Context.MODE_PRIVATE)
+                    .edit().remove(SelfUpdateRestartReceiver.KEY_PENDING).apply()
+            }
             _uiState.update {
                 it.copy(
                     selfInstall = if (result == InstallStartResult.STARTED) SelfInstallState.WaitingForConfirmation
                     else SelfInstallState.Failed(R.string.status_install_failed)
                 )
+            }
+            if (result == InstallStartResult.STARTED) startSelfConfirmTimeout()
+        }
+    }
+
+    /**
+     * The installer reports nothing when its prompt never appears or is left unanswered; after
+     * [SELF_CONFIRM_TIMEOUT_MS] "Update Now" is enabled again instead of staying disabled until a restart.
+     */
+    private fun startSelfConfirmTimeout() {
+        selfConfirmTimeoutJob?.cancel()
+        selfConfirmTimeoutJob = viewModelScope.launch {
+            delay(SELF_CONFIRM_TIMEOUT_MS)
+            _uiState.update {
+                if (it.selfInstall is SelfInstallState.WaitingForConfirmation) it.copy(selfInstall = SelfInstallState.Idle) else it
             }
         }
     }
@@ -198,6 +223,7 @@ class UpdaterViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             InstallEvents.events.collect { event ->
                 if (event.selfUpdate) {
+                    selfConfirmTimeoutJob?.cancel()
                     // Success normally never arrives: the system replaces (and stops) this app first.
                     _uiState.update {
                         it.copy(
@@ -223,8 +249,11 @@ class UpdaterViewModel(application: Application) : AndroidViewModel(application)
                         refreshInstalledState(preferredStatus = R.string.status_installed_success)
                     }
                     is InstallEvent.Failure -> {
+                        // Offer the uninstall only when the installed F1 TV is not the pinned upstream build
+                        val offerUninstall = event.isSignatureConflict &&
+                            UpstreamSigner.check(UPSTREAM_CERT_SHA256) { installedF1TvSigners() } != SignerCheck.MATCH
                         _uiState.update {
-                            if (event.isSignatureConflict) {
+                            if (offerUninstall) {
                                 it.copy(
                                     isDownloading = false,
                                     isSignatureConflict = true,
@@ -265,6 +294,9 @@ class UpdaterViewModel(application: Application) : AndroidViewModel(application)
             null
         }
     }
+
+    private fun installedF1TvSigners(): Set<String>? =
+        runCatching { UpstreamSigner.signersOfInstalled(app.packageManager, F1TV_PACKAGE_NAME) }.getOrNull()
 
     private fun statusResFor(status: UpdateStatus): Int = when (status) {
         UpdateStatus.NOT_INSTALLED -> R.string.status_not_installed
@@ -405,6 +437,7 @@ class UpdaterViewModel(application: Application) : AndroidViewModel(application)
                 InstallStartResult.STARTED -> R.string.status_confirm_prompt
                 InstallStartResult.NO_COMPATIBLE_ABI -> R.string.status_no_compatible_abi
                 InstallStartResult.FAILED -> R.string.status_install_failed
+                InstallStartResult.SIGNER_MISMATCH -> R.string.status_signer_mismatch
             }
             _uiState.update { it.copy(statusResId = statusRes, statusArg = null) }
         }.also { job ->

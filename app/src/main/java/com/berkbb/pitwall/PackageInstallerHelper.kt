@@ -7,11 +7,12 @@ import android.content.pm.PackageInstaller
 import java.io.File
 import java.util.zip.ZipFile
 
-enum class InstallStartResult { STARTED, FAILED, NO_COMPATIBLE_ABI }
+enum class InstallStartResult { STARTED, FAILED, NO_COMPATIBLE_ABI, SIGNER_MISMATCH }
 
 object PackageInstallerHelper {
 
     private val KNOWN_ABIS = listOf("arm64_v8a", "armeabi_v7a", "x86_64", "x86", "armeabi")
+    private const val BASE_APK_CHECK_FILE = "f1tv_signer_check.apk"
 
     fun installApkm(context: Context, apkmFile: File): InstallStartResult {
         val packageInstaller = context.packageManager.packageInstaller
@@ -20,6 +21,11 @@ object PackageInstallerHelper {
 
         var session: PackageInstaller.Session? = null
         try {
+            // The download digest comes from the same GitHub reply as the bundle, so it cannot tell
+            // who built it: with a pinned upstream certificate, the base APK's signer is checked first.
+            val signer = UpstreamSigner.check(UPSTREAM_CERT_SHA256) { bundleSigners(context, apkmFile) }
+            if (signer == SignerCheck.MISMATCH) return InstallStartResult.SIGNER_MISMATCH
+
             ZipFile(apkmFile).use { zip ->
                 val apkEntries = zip.entries().asSequence()
                     .filter { !it.isDirectory && splitName(it.name).endsWith(".apk") }
@@ -65,6 +71,27 @@ object PackageInstallerHelper {
                 session?.close()
             } catch (_: Exception) {}
         }
+    }
+
+    /** Signing certificates of the bundle's base APK, read from a temporary copy in the cache; null when unreadable. */
+    private fun bundleSigners(context: Context, apkmFile: File): Set<String>? {
+        val baseApk = File(context.cacheDir, BASE_APK_CHECK_FILE)
+        return try {
+            if (!extractBaseApk(apkmFile, baseApk)) null
+            else UpstreamSigner.signersOfArchive(context.packageManager, baseApk)
+        } finally {
+            baseApk.delete()
+        }
+    }
+
+    /** Copies the bundle's base.apk to [target] (a fixed path; entry names are never used as paths). */
+    fun extractBaseApk(apkmFile: File, target: File): Boolean {
+        ZipFile(apkmFile).use { zip ->
+            val entry = zip.entries().asSequence()
+                .firstOrNull { !it.isDirectory && splitName(it.name) == "base.apk" } ?: return false
+            zip.getInputStream(entry).use { input -> target.outputStream().use { input.copyTo(it) } }
+        }
+        return true
     }
 
     /** Installs a newer Pitwall Updater APK over this app; the TV asks for confirmation. */

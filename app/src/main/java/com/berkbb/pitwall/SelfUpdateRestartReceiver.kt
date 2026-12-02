@@ -7,6 +7,7 @@ import android.content.Intent
 /**
  * Reopens Pitwall Updater after it updated itself. Only when the update was started from the
  * app (flag set in [UpdaterViewModel.installSelfUpdate]), so an adb or store install stays quiet.
+ * Best effort: Android 10+ may drop an activity start from the background, then the user reopens the app.
  */
 class SelfUpdateRestartReceiver : BroadcastReceiver() {
     companion object {

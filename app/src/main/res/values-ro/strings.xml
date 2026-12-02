@@ -52,6 +52,7 @@
     <string name="btn_language">🌐 %1$s</string>
     <string name="btn_uninstall_f1">Dezinstalează F1 TV actual</string>
     <string name="status_signature_conflict">F1 TV instalat este semnat cu o altă cheie. Dezinstalați-l mai întâi, apoi instalați versiunea modificată.</string>
+    <string name="status_signer_mismatch">Acest pachet F1 TV nu este semnat cu cheia așteptată a sursei, așa că nu a fost instalat.</string>
     <string name="status_no_release">Nu a fost găsită nicio versiune compatibilă.</string>
     <string name="status_no_compatible_abi">Acest pachet nu conține o versiune pentru arhitectura procesorului acestui dispozitiv.</string>
     <string name="btn_cancel_download">Anulează descărcarea</string>
@@ -72,7 +73,7 @@
     <string name="btn_self_update_now">Actualizează acum</string>
     <string name="btn_later">Mai târziu</string>
     <string name="self_update_available_install">Pitwall Updater v%1$s a fost lansată (instalată: v%2$s). Se poate descărca și instala acum.</string>
-    <string name="self_update_confirm">Confirmați solicitarea de instalare de pe televizor. Pitwall Updater se redeschide după actualizare.</string>
+    <string name="self_update_confirm">Confirmați solicitarea de instalare de pe televizor. Pitwall Updater se redeschide după actualizare; dacă nu se redeschide, deschideți-l din nou din lista de aplicații.</string>
     <string name="self_update_no_apk">Această versiune nu are un APK pentru acest dispozitiv. Descărcați-l de la %1$s.</string>
     <string name="self_update_signature_conflict">Pitwall Updater instalat este semnat cu o altă cheie, deci noua versiune nu se poate instala peste el. Dezinstalați Pitwall Updater, apoi instalați noua versiune (setările se șterg; F1 TV nu este afectat).</string>
     <string name="dialog_storage_label">Stocare TV:</string>

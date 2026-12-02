@@ -52,6 +52,7 @@
     <string name="btn_language">🌐 %1$s</string>
     <string name="btn_uninstall_f1">Mevcut F1 TV\'yi Kaldır</string>
     <string name="status_signature_conflict">Yüklü F1 TV farklı bir anahtarla imzalanmış. Önce kaldırın, ardından yamalı sürümü kurun.</string>
+    <string name="status_signer_mismatch">Bu F1 TV paketi beklenen kaynak anahtarıyla imzalanmamış; bu yüzden kurulmadı.</string>
     <string name="status_no_release">Uyumlu bir sürüm bulunamadı.</string>
     <string name="status_no_compatible_abi">Bu pakette cihazın işlemci mimarisine uygun bir yapı yok.</string>
     <string name="btn_cancel_download">İndirmeyi İptal Et</string>
@@ -72,7 +73,7 @@
     <string name="btn_self_update_now">Şimdi Güncelle</string>
     <string name="btn_later">Sonra</string>
     <string name="self_update_available_install">Pitwall Updater v%1$s yayınlandı (yüklü: v%2$s). Şimdi kendini indirip kurabilir.</string>
-    <string name="self_update_confirm">TV\'de çıkan kurulum onayını verin. Güncellemeden sonra Pitwall Updater yeniden açılır.</string>
+    <string name="self_update_confirm">TV\'de çıkan kurulum onayını verin. Güncellemeden sonra Pitwall Updater yeniden açılır; açılmazsa uygulamalar listesinden yeniden açın.</string>
     <string name="self_update_no_apk">Bu sürümde bu cihaza uygun APK yok. %1$s adresinden indirin.</string>
     <string name="self_update_signature_conflict">Yüklü Pitwall Updater farklı bir anahtarla imzalanmış; yeni sürüm üzerine kurulamaz. Pitwall Updater\'ı kaldırıp yeni sürümü yeniden kurun (ayarları silinir; F1 TV etkilenmez).</string>
     <string name="dialog_storage_label">TV Depolama Alanı:</string>

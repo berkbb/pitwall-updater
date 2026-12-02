@@ -121,7 +121,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // An installer confirmation that arrived while the app was in the background (see InstallResultReceiver)
+        InstallConfirmations.onResumed()?.let { confirmIntent -> runCatching { startActivity(confirmIntent) } }
         viewModel.onAppResumed()
+    }
+
+    override fun onPause() {
+        InstallConfirmations.onPaused()
+        super.onPause()
     }
 }
 
