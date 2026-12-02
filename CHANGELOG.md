@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Security
+- **Upstream signer pin for the F1 TV bundle :** the bundle's address, size and digest all come from the same GitHub reply, so they cannot tell who built it. `UPSTREAM_CERT_SHA256` (`UpstreamSigner.kt`) now pins the upstream signing certificate: before the install session is created the bundle's `base.apk` is copied to the cache and its signer compared with the pin, and a different signer is refused with a new message (EN, TR, RO). After a signing-key conflict the *Uninstall Current F1 TV* button is offered only when the installed F1 TV is not signed with the pinned key. The pin is the certificate carried by upstream releases v3.0.48.2, v3.0.50 and v3.0.51 (`CN=F1TV UHD Patch`); an empty constant would switch the check off.
+- **Packaging stops on an unverified signing key:** `package.sh` now fails (and leaves no `dist/`) when the release APK's certificate differs from `release-cert.sha256`, when `apksigner` or `release-cert.sha256` is missing, or when no release keystore is configured; the APK is verified before it is copied into `dist/`, and Gradle refuses its debug-key fallback while the script drives the build. `PITWALL_ALLOW_UNVERIFIED_SIGNING=1` is the opt-out for an intentional local test build. The script no longer ends silently when `apksigner` is not found, and no longer prints the debug-key warning while the shared keystore is in use.
+
+### Fixed
+- **Installer prompt lost in the background:** on Android 10+ the system drops the installation prompt when it is started while the app is not on screen. The prompt is now kept and opened when the app is resumed, and "Update Now" is enabled again after two minutes without an answer instead of staying disabled until the app restarts. Reopening after a self-update is best effort, and the message now says to reopen the app from the apps list if it does not.
+- **Stale reopen flag:** the "reopen after update" flag is cleared when the self-update installation could not be started, so a later unrelated update no longer reopens the app.
+- **Newest stable release outside the list:** the upstream release list is requested with 100 entries per page instead of 20, so many newer `-dev` / `-shield` variants can no longer hide the newest stable release.
+
+---
+
 ## [1.1.1] - 2026-11-20
 
 ### Fixed

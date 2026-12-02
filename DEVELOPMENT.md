@@ -22,7 +22,8 @@ com.berkbb.pitwall/
 ├── ReleaseResolver.kt            # Pure release selection & numeric version comparison
 ├── ApkmCache.kt                  # Tag-bound .apkm cache with SHA-256 / size verification
 ├── PackageInstallerHelper.kt     # Bundle-aware ABI selection & PackageInstaller session pipeline
-└── InstallResultReceiver.kt      # Non-exported receiver for package install status intents
+├── UpstreamSigner.kt             # Upstream signing-certificate pin (UPSTREAM_CERT_SHA256) & signer comparison
+└── InstallResultReceiver.kt      # Non-exported receiver for package install status intents, confirmation gate
 ```
 
 ### 1. `MainActivity.kt`
@@ -55,7 +56,7 @@ com.berkbb.pitwall/
   ```
 - Uses string resource IDs (`statusResId`) instead of pre-rendered strings to allow Compose to re-evaluate localized text immediately upon language changes.
 - Fetches the release list from the GitHub API:
-  `https://api.github.com/repos/Alexvbp/f1tv-4k-patch/releases?per_page=20`
+  `https://api.github.com/repos/Alexvbp/f1tv-4k-patch/releases?per_page=100`
   and lets `ReleaseResolver.selectLatestStable` pick the newest non-draft, non-prerelease plain version tag (e.g. `v3.0.49.4`) that ships an `.apkm` asset.
 - Versions are compared numerically on their leading dotted segments: tag `v3.0.49.4` vs installed `versionName` `3.0.49.4-SP166.4.1-release-R54.2-tv`.
 - Downloads go to `f1tv_<tag>.apkm.part`, are verified against the asset's `digest` (`sha256:…`) or exact size, then renamed; older cached bundles are pruned.
@@ -72,7 +73,8 @@ com.berkbb.pitwall/
   - Screen density split (matching device display density, or `config.xxhdpi.apk`)
   - Language splits (e.g. `config.en.apk`, `config.tr.apk` if present)
 - Streams chunks directly to `PackageInstaller.openSession()` using `session.openWrite()`.
-- Creates a `PendingIntent` targeted to the non-exported `InstallResultReceiver` to receive status feedback (`STATUS_PENDING_USER_ACTION` launches the TV confirmation dialog; `STATUS_FAILURE_CONFLICT` surfaces the uninstall action).
+- Creates a `PendingIntent` targeted to the non-exported `InstallResultReceiver` to receive status feedback (`STATUS_PENDING_USER_ACTION` launches the TV confirmation dialog, or keeps it in `InstallConfirmations` for `MainActivity.onResume` when the app is not on screen, because Android 10+ drops background activity starts; `STATUS_FAILURE_CONFLICT` surfaces the uninstall action unless the installed F1 TV is signed with the pinned upstream key).
+- With a non-empty `UPSTREAM_CERT_SHA256`, copies the bundle's `base.apk` to `cacheDir` first and refuses the bundle (`SIGNER_MISMATCH`) unless `getPackageArchiveInfo` reports exactly the pinned certificate. Obtain the digest from a known-good bundle with `apksigner verify --print-certs base.apk`; an empty pin disables the check.
 - Requires `<queries><package android:name="com.formulaone.production"/></queries>` in the manifest; without it Android 11+ hides F1 TV unless this app installed it.
 
 ---
