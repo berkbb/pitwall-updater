@@ -72,6 +72,10 @@ android {
             signingConfig = if (releaseStoreFile != null) {
                 signingConfigs.getByName("release")
             } else {
+                // package.sh sets PITWALL_REQUIRE_RELEASE_KEY: a package for release must never take this fallback silently
+                if (System.getenv("PITWALL_REQUIRE_RELEASE_KEY") == "1") {
+                    throw GradleException("Pitwall: no release keystore (keystore.properties, PITWALL_KEYSTORE_FILE or ~/.signing/babadogan-tv-release.p12); refusing to sign a release package with the debug key.")
+                }
                 // Fallback keeps local builds working, but debug-signed APKs cannot update each other across machines
                 logger.warn("Pitwall: no release keystore (keystore.properties, PITWALL_KEYSTORE_FILE or ~/.signing/babadogan-tv-release.p12); signing release with the debug key.")
                 signingConfigs.getByName("debug")

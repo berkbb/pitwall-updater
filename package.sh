@@ -44,23 +44,29 @@ fi
 APK="app/build/outputs/apk/release/pitwall-updater-v${VERSION}-universal-release.apk"
 
 # Signing check: installed apps (and their in-app update) only accept a new version signed with the
-# same key. release-cert.sha256 holds the expected certificate; a mismatch is reported, not fatal.
+# same key. release-cert.sha256 holds the expected certificate. A mismatch, a missing apksigner, a
+# missing release-cert.sha256 or a missing release keystore stops the packaging and leaves no dist/.
+# PITWALL_ALLOW_UNVERIFIED_SIGNING=1 turns these into warnings for an intentional local test build.
+ALLOW_UNVERIFIED_SIGNING="${PITWALL_ALLOW_UNVERIFIED_SIGNING:-}"
+
+# Returns 0 only when the APK is signed with the certificate in release-cert.sha256.
 check_release_signing() {
     local apk="$1"
     local expected actual apksigner sdk
     expected="$(tr -d '[:space:]' < release-cert.sha256 2>/dev/null || true)"
     sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/SDK/Android}}"
-    apksigner="$(ls -d "$sdk"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n 1)"
+    # "|| true": under "set -euo pipefail" a failing ls / apksigner would otherwise end the script without a word
+    apksigner="$(ls -d "$sdk"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n 1 || true)"
     if [[ -z "$apksigner" || -z "$expected" ]]; then
-        echo "⚠️  Signing not verified (apksigner or release-cert.sha256 missing)."
-        return 0
+        echo "⚠️  Signing not verified (apksigner or release-cert.sha256 missing)." >&2
+        return 1
     fi
-    actual="$("$apksigner" verify --print-certs "$apk" 2>/dev/null | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)"
+    actual="$("$apksigner" verify --print-certs "$apk" 2>/dev/null | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 || true)"
     if [[ "$actual" == "$expected" ]]; then
         echo "🔏 Signing key matches release-cert.sha256 (${actual:0:16}…)."
         return 0
     fi
-    cat <<WARN
+    cat >&2 <<WARN
 
 ⚠️⚠️⚠️  SIGNING KEY MISMATCH / İMZA ANAHTARI UYUŞMUYOR  ⚠️⚠️⚠️
    Expected / Beklenen : $expected
@@ -73,10 +79,24 @@ check_release_signing() {
    To keep the key, build where ~/.signing/babadogan-tv-release.p12 and its Keychain password are set up (README, Release Signing).
 
 WARN
+    return 1
 }
 
-if [[ ! -f keystore.properties && -z "${PITWALL_KEYSTORE_FILE:-}" ]]; then
+# A failed run must not leave an older or unverified package behind that looks like a finished release
+rm -rf dist
+
+# Same lookup as app/build.gradle.kts: keystore.properties, PITWALL_KEYSTORE_FILE, then the shared keystore
+if [[ ! -f keystore.properties && -z "${PITWALL_KEYSTORE_FILE:-}" && ! -f "$HOME/.signing/babadogan-tv-release.p12" ]]; then
+    if [[ "$ALLOW_UNVERIFIED_SIGNING" != "1" ]]; then
+        echo "❌ No release keystore configured (README, Release Signing); Gradle would sign with the debug key." >&2
+        echo "   For an intentional local test build: PITWALL_ALLOW_UNVERIFIED_SIGNING=1 ./package.sh" >&2
+        exit 1
+    fi
     echo "⚠️  No release keystore configured; the package will be signed with the debug key."
+fi
+# Gradle refuses its debug-key fallback while this is set (see app/build.gradle.kts)
+if [[ "$ALLOW_UNVERIFIED_SIGNING" != "1" ]]; then
+    export PITWALL_REQUIRE_RELEASE_KEY=1
 fi
 
 echo "🧪 Running unit tests and building release v$VERSION..."
@@ -87,12 +107,19 @@ if [[ ! -f "$APK" ]]; then
     exit 1
 fi
 
-rm -rf dist
+# Verified before anything is copied into dist/
+if ! check_release_signing "$APK"; then
+    if [[ "$ALLOW_UNVERIFIED_SIGNING" != "1" ]]; then
+        echo "❌ Release signing could not be verified; nothing was written to dist/." >&2
+        echo "   For an intentional local test build: PITWALL_ALLOW_UNVERIFIED_SIGNING=1 ./package.sh" >&2
+        exit 1
+    fi
+    echo "⚠️  PITWALL_ALLOW_UNVERIFIED_SIGNING=1: packaging anyway. This is a local test build; do not publish it."
+fi
+
 mkdir -p dist
 cp "$APK" dist/
 (cd dist && shasum -a 256 *.apk > SHA256SUMS)
-
-check_release_signing "dist/pitwall-updater-v${VERSION}-universal-release.apk"
 
 echo "✅ Release package ready in dist/:"
 (cd dist && ls -lh *.apk | awk '{print "   " $NF " (" $5 ")"}')
