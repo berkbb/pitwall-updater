@@ -12,7 +12,11 @@
 
 ### 3. `PackageInstallerHelper.kt`
 - **Role:** Bundle-aware ABI resolution, `.apkm` ZIP streaming into native `PackageInstaller.Session`.
-- **Key Symbols:** `PackageInstallerHelper.installApkm` → `InstallStartResult`, `resolveBestAbi(supportedAbis, bundleAbis)`, `shouldIncludeSplit`, `splitName`.
+- **Key Symbols:** `PackageInstallerHelper.installApkm` → `InstallStartResult` (`SIGNER_MISMATCH` when the pinned signer check fails), `extractBaseApk`, `resolveBestAbi(supportedAbis, bundleAbis)`, `shouldIncludeSplit`, `splitName`.
+
+### 3-bis. `UpstreamSigner.kt`
+- **Role:** Upstream signing-certificate pin for the F1 TV bundle. An empty `UPSTREAM_CERT_SHA256` means no check; otherwise the bundle's base APK and, after a conflict, the installed F1 TV are compared with it.
+- **Key Symbols:** `UPSTREAM_CERT_SHA256`, `SignerCheck`, `UpstreamSigner.check`, `signersOfArchive`, `signersOfInstalled`.
 
 ### 3a. `ReleaseResolver.kt`
 - **Role:** Pure (Android-free) release selection, numeric version comparison, update status evaluation, tag-bound cache naming.
@@ -32,8 +36,8 @@
 
 ### 5. `InstallResultReceiver.kt`
 - **Role:** Non-exported BroadcastReceiver for system package installation status intents; flags `STATUS_FAILURE_CONFLICT` as a signing-key conflict.
-- **Key Symbols:** `InstallResultReceiver`, `InstallEvent`, `InstallEvents`.
+- **Key Symbols:** `InstallResultReceiver`, `InstallEvent`, `InstallEvents`, `ConfirmationGate` / `InstallConfirmations` (keeps the installer prompt for `MainActivity.onResume` when the app is not on screen).
 
 ### 6. Unit Tests
 - **Role:** 1:1 string key/placeholder parity (EN, TR, RO), ABI / split selection, version comparison & release selection, cache verification, manifest security invariants.
-- **Key Symbols:** `LocalizationParityTest`, `DynamicArchitectureAndLocaleTest`, `ReleaseResolverTest`, `ApkmCacheTest`, `ManifestConfigurationTest`.
+- **Key Symbols:** `LocalizationParityTest`, `DynamicArchitectureAndLocaleTest`, `ReleaseResolverTest`, `ApkmCacheTest`, `ManifestConfigurationTest`, `UpstreamSignerTest` (signer pin, base APK extraction, confirmation gate).

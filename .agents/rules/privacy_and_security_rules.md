@@ -25,3 +25,5 @@ This rule document establishes strict privacy, metadata sanitization, and securi
 - `InstallResultReceiver` must remain `android:exported="false"`.
 - Downloaded bundles must pass SHA-256 digest (or exact size) verification before being handed to `PackageInstaller`.
 - Never extract archive entries to the filesystem using unvalidated entry names (Zip Slip).
+- When `UPSTREAM_CERT_SHA256` is set, the bundle's base APK must be signed with exactly that certificate; never guess the digest, take it from a known-good bundle (`apksigner verify --print-certs base.apk`).
+- `package.sh` must fail on a signing-certificate mismatch, a missing `apksigner` / `release-cert.sha256` or a missing release keystore; `PITWALL_ALLOW_UNVERIFIED_SIGNING=1` is the only opt-out and is for local test builds.
