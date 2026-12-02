@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [Unreleased]
+## [1.1.2] - 2026-12-02
 
 ### Security
 - **Upstream signer pin for the F1 TV bundle :** the bundle's address, size and digest all come from the same GitHub reply, so they cannot tell who built it. `UPSTREAM_CERT_SHA256` (`UpstreamSigner.kt`) now pins the upstream signing certificate: before the install session is created the bundle's `base.apk` is copied to the cache and its signer compared with the pin, and a different signer is refused with a new message (EN, TR, RO). After a signing-key conflict the *Uninstall Current F1 TV* button is offered only when the installed F1 TV is not signed with the pinned key. The pin is the certificate carried by upstream releases v3.0.48.2, v3.0.50 and v3.0.51 (`CN=F1TV UHD Patch`); an empty constant would switch the check off.
